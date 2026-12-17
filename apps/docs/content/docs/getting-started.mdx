@@ -1,12 +1,13 @@
-import { Tabs } from 'nextra/components'
-import { Steps } from 'nextra/components'
-import { FileTree } from 'nextra/components'
-
-# Getting Started
+---
+title: Getting Started
+description: Install Monkko and set up your first MongoDB schema.
+---
 
 Get up and running with Monkko in just a few minutes. This guide will walk you through installing both packages and setting up your first MongoDB schema.
 
 <Steps>
+
+<Step>
 
 ### Installation
 
@@ -18,7 +19,7 @@ Monkko consists of two packages that work together:
 Install both packages:
 
 <Tabs items={['pnpm', 'npm', 'yarn']}>
-  <Tabs.Tab>
+  <Tab>
 ```bash
 # Install the ODM package
 pnpm add @monkko/orm
@@ -26,8 +27,8 @@ pnpm add @monkko/orm
 # Install the CLI as a dev dependency
 pnpm add -D @monkko/cli
 ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 ```bash
 # Install the ODM package
 npm install @monkko/orm
@@ -35,8 +36,8 @@ npm install @monkko/orm
 # Install the CLI as a dev dependency
 npm install -D @monkko/cli
 ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 ```bash
 # Install the ODM package
 yarn add @monkko/orm
@@ -44,50 +45,58 @@ yarn add @monkko/orm
 # Install the CLI as a dev dependency
 yarn add -D @monkko/cli
 ```
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
+
+</Step>
+
+<Step>
 
 ### Initialize Your Project
 
 Start by initializing Monkko in your project:
 
 <Tabs items={['pnpm', 'npm', 'yarn']}>
-  <Tabs.Tab>
+  <Tab>
 ```bash
 pnpm monkko init
 ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 ```bash
 npx monkko init
 ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 ```bash
 yarn monkko init
 ```
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
 
 This creates a project structure like this:
 
-<FileTree>
-  <FileTree.Folder name="your-project" defaultOpen>
-    <FileTree.File name="monkko.config.json" />
-    <FileTree.Folder name="schemas" defaultOpen>
-      <FileTree.File name="User.monkko.ts" />
-      <FileTree.File name="Organisation.monkko.ts" />
-    </FileTree.Folder>
-    <FileTree.Folder name="types">
-      <FileTree.Folder name="monkko">
-        <FileTree.File name="User.types.ts" />
-        <FileTree.File name="User.schema.ts" />
-        <FileTree.File name="Organisation.types.ts" />
-        <FileTree.File name="Organisation.schema.ts" />
-      </FileTree.Folder>
-    </FileTree.Folder>
-  </FileTree.Folder>
-</FileTree>
+<Files>
+  <Folder name="your-project" defaultOpen>
+    <File name="monkko.config.json" />
+    <Folder name="schemas" defaultOpen>
+      <File name="User.monkko.ts" />
+      <File name="Organisation.monkko.ts" />
+    </Folder>
+    <Folder name="types">
+      <Folder name="monkko">
+        <File name="User.types.ts" />
+        <File name="User.schema.ts" />
+        <File name="Organisation.types.ts" />
+        <File name="Organisation.schema.ts" />
+      </Folder>
+    </Folder>
+  </Folder>
+</Files>
+
+</Step>
+
+<Step>
 
 ### Configure Your MongoDB Connection
 
@@ -106,10 +115,14 @@ For production, use environment variables:
 ```json
 {
   "mongoUri": "${MONGODB_URI}",
-  "schemasDir": "./schemas", 
+  "schemasDir": "./schemas",
   "outputDir": "./types/monkko"
 }
 ```
+
+</Step>
+
+<Step>
 
 ### Create Your First Schema
 
@@ -133,26 +146,30 @@ export const User = defineSchema({
 });
 ```
 
+</Step>
+
+<Step>
+
 ### Generate Types and Models
 
 Run the CLI to generate TypeScript types and models:
 
 <Tabs items={['pnpm', 'npm', 'yarn']}>
-  <Tabs.Tab>
+  <Tab>
 ```bash
 pnpm monkko generate
 ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 ```bash
 npx monkko generate
 ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 ```bash
 yarn monkko generate
 ```
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
 
 This creates:
@@ -160,6 +177,10 @@ This creates:
 - Zod validation schemas
 - Fully typed model instances
 - Query builder types
+
+</Step>
+
+<Step>
 
 ### Use Your Models
 
@@ -187,6 +208,8 @@ const updated = await userModel.updateById(userId, {
 });
 ```
 
+</Step>
+
 </Steps>
 
 ## Working with Multiple Databases
@@ -206,7 +229,7 @@ export const User = defineSchema({
   }
 });
 
-// schemas/Organisation.monkko.ts  
+// schemas/Organisation.monkko.ts
 export const Organisation = defineSchema({
   name: "Organisation",
   db: "organisations", // Separate organisations database
@@ -219,7 +242,7 @@ export const Organisation = defineSchema({
 
 // schemas/Product.monkko.ts
 export const Product = defineSchema({
-  name: "Product", 
+  name: "Product",
   db: "inventory", // Another separate database
   collection: "products",
   fields: {
@@ -237,7 +260,7 @@ Define relationships between your schemas, even across different databases:
 ```typescript
 // schemas/User.monkko.ts (updated with reference)
 export const User = defineSchema({
-  name: "User", 
+  name: "User",
   db: "users",
   collection: "users",
   fields: {

@@ -1,13 +1,20 @@
-import { Footer, Layout, Navbar } from 'nextra-theme-docs'
-import { Head, } from 'nextra/components'
-import { getPageMap } from 'nextra/page-map'
-import 'nextra-theme-docs/style.css'
+import { DocsLayout } from 'fumadocs-ui/layouts/docs'
+import { RootProvider } from 'fumadocs-ui/provider/next'
 import type { Metadata } from 'next'
+import { Inter } from 'next/font/google'
+import type { ReactNode } from 'react'
+import { baseOptions } from '@/lib/layout.shared'
+import { source } from '@/lib/source'
+import './global.css'
+
+const inter = Inter({
+  subsets: ['latin'],
+})
 
 export const metadata: Metadata = {
   title: {
     default: 'Monkko',
-    template: '%s | Monkko'
+    template: '%s | Monkko',
   },
   description: 'The modern MongoDB ODM.',
   keywords: ['MongoDB', 'ODM', 'TypeScript', 'Node.js', 'Database', 'Type Safety'],
@@ -45,37 +52,27 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
-};
- 
+}
 
-const navbar = (
-  <Navbar
-    logo={<b>Monkko</b>}
-    projectLink='https://github.com/tsotimus/monkko'
-  />
-)
-const footer = <Footer>MIT {new Date().getFullYear()} © Monkko.</Footer>
- 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      dir="ltr"
-      suppressHydrationWarning
-    >
-      <Head
-      >
-      </Head>
-      <body>
-        <Layout
-          sidebar={{ autoCollapse: true }}
-          navbar={navbar}
-          pageMap={await getPageMap()}
-          docsRepositoryBase="https://github.com/tsotimus/monkko/tree/main/apps/docs"
-          footer={footer}
-        >
-          {children}
-        </Layout>
+    <html lang="en" className={inter.className} suppressHydrationWarning>
+      <body className="flex min-h-screen flex-col">
+        <RootProvider>
+          <DocsLayout
+            tree={source.getPageTree()}
+            {...baseOptions()}
+            sidebar={{
+              footer: (
+                <p className="text-fd-muted-foreground text-xs">
+                  MIT {new Date().getFullYear()} © Monkko.
+                </p>
+              ),
+            }}
+          >
+            {children}
+          </DocsLayout>
+        </RootProvider>
       </body>
     </html>
   )

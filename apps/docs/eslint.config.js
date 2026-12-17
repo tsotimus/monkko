@@ -4,6 +4,6 @@ import { nextJsConfig } from "@repo/eslint-config/next-js";
 export default [
   ...nextJsConfig,
   {
-    ignores: [".next/**", "public/_pagefind/**"],
+    ignores: [".next/**", ".source/**", "out/**", "public/_pagefind/**"],
   },
 ];
