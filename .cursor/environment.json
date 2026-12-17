@@ -1,0 +1,18 @@
+{
+  "name": "monkko",
+  "baseInstall": "bash .cursor/cloud/base-install.sh",
+  "install": "bash .cursor/cloud/install.sh",
+  "start": "bash .cursor/cloud/start.sh",
+  "terminals": [
+    {
+      "name": "Dev",
+      "command": "MONGO_URI=mongodb://admin:password@127.0.0.1:27017/?authSource=admin pnpm dev",
+      "description": "Turborepo dev: ORM watch, docs on port 3000, Next app on port 3001. MongoDB comes from docker compose (admin/password)."
+    }
+  ],
+  "ports": [
+    { "name": "Docs", "port": 3000 },
+    { "name": "Next app", "port": 3001 },
+    { "name": "MongoDB", "port": 27017 }
+  ]
+}
