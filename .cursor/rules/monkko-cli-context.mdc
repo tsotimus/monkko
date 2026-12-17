@@ -2,4 +2,4 @@
 description: 
 globs: packages/cli/**
 ---
-Read this [README.md](mdc:packages/kit/README.md) so you can understand what we are trying to accomplish in this package
+Read this [README.md](mdc:packages/cli/README.md) so you can understand what we are trying to accomplish in this package
