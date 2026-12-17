@@ -13,6 +13,10 @@
 /.next/
 /out/
 
+# generated indexes and fumadocs output
+/public/_pagefind/
+/.source/
+
 # production
 /build
 

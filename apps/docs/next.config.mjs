@@ -1,18 +1,10 @@
-import nextra from 'nextra'
+import { createMDX } from 'fumadocs-mdx/next'
 
-const withNextra = nextra({
-  latex: true,
-  search: {
-    codeblocks: false
-  }
-})
+const withMDX = createMDX()
 
-export default withNextra({
-    pageExtensions: ['js', 'jsx', 'ts', 'tsx', 'md', 'mdx'],
-    turbopack: {
-        resolveAlias: {
-        // Path to your `mdx-components` file with extension
-        'next-mdx-import-source-file': './mdx-components.tsx'
-        }
-    }
-})
+/** @type {import('next').NextConfig} */
+const config = {
+  reactStrictMode: true,
+}
+
+export default withMDX(config)
