@@ -36,6 +36,7 @@
     "dev": "tsup --watch",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit",
+    "test": "vitest run",
     "build": "tsup"
   },
   "devDependencies": {
@@ -45,7 +46,8 @@
     "mongodb": "^6.16.0",
     "tslib": "^2.8.1",
     "tsup": "^8.5.0",
-    "typescript": "5.8.2"
+    "typescript": "5.8.2",
+    "vitest": "^3.2.2"
   },
   "peerDependencies": {
     "mongodb": "^6.16.0"
