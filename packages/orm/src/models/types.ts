@@ -21,7 +21,17 @@ export type Prettify<T> = {
 type CreateDocument<Doc> = Omit<Doc, "_id">;
 
 /**
- * Represents the options that can be passed to the populate method.
+ * Options for `populate`.
+ *
+ * The default strategy is `multiple`: one batched `_id: { $in }` query per
+ * populated field. Those queries use the `_id` index and can read another
+ * database on the same cluster.
+ *
+ * `aggregation` is reserved for a future same-database path (filter, sort, or
+ * paginate on a populated field). It is never selected from the number of
+ * populated fields. A `$lookup` is a different query plan, can miss the `_id`
+ * index, and cannot join across databases. Requesting it today still runs the
+ * batched `_id` lookups.
  */
 export interface PopulateOptions {
   strategy?: "multiple" | "aggregation";
