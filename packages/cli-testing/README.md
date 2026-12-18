@@ -5,5 +5,5 @@ A comprehensive testing framework for validating Monkko CLI code generation. Thi
 ## Running tests
 
 1. Make sure your in the root of the monorepo
-2. Run `pnpm cli:build` (Optional, but recommended)
-3. Run `pnpm cli:test`
+2. Run `pnpm c:build`
+3. Run `pnpm c:test`

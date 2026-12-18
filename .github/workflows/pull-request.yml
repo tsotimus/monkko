@@ -1,0 +1,46 @@
+name: Pull request
+
+on:
+  pull_request:
+
+jobs:
+  test:
+    name: CLI and ORM tests
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:6.0
+        env:
+          MONGO_INITDB_ROOT_USERNAME: admin
+          MONGO_INITDB_ROOT_PASSWORD: password
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --username admin --password password --authenticationDatabase admin --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      MONGO_URI: mongodb://admin:password@localhost:27017/?authSource=admin
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up environment
+        uses: ./.github/actions/setup-env
+        with:
+          node-version: "18"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.21"
+
+      - name: Build the CLI
+        run: pnpm c:build
+
+      - name: Test the CLI
+        run: pnpm c:test
+
+      - name: Test the ORM
+        run: pnpm --filter @monkko/orm test
