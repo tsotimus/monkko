@@ -54,7 +54,7 @@ describe("monkko generate", () => {
     expect(schema).toContain("export const UpdateUserSchema = CreateUserSchema.partial()");
   });
 
-  it("generates nested objects, unique fields, and timestamps", async () => {
+  it("generates nested objects and timestamps without treating unique as a Zod constraint", async () => {
     await access(binaryPath);
     const directory = await mkdtemp(join(tmpdir(), "monkko-nested-"));
     await writeFile(
@@ -92,7 +92,8 @@ export const User = defineSchema({
       "z.object({ city: z.string(), state: z.string(), street: z.string(), zip: z.string() }).optional()",
     );
     expect(schema).not.toContain("z.any()");
-    expect(schema).toMatch(/email:\s*z\.string\(\),\s*\/\/ unique/);
+    expect(fieldExpression(schema, "email")).toBe("z.string()");
+    expect(schema).not.toMatch(/\/\/ unique/);
     expect(schema).toMatch(/createdAt:\s*z\.date\(\)/);
     expect(schema).toMatch(/updatedAt:\s*z\.date\(\)/);
     expect(schema).toMatch(/createdAt:\s*true/);

@@ -14,10 +14,54 @@ export type { StringField, StringFieldProps } from "./fields/field-types/string"
 
 export type FieldType = 'string' | 'number' | 'boolean' | 'date' | 'objectId' | 'object';
 
+/**
+ * A compound index described as the query it serves.
+ * Fields are ordered equality, then sort, then range. That is the only order
+ * MongoDB can use to narrow the scan.
+ * A sort field is descending when it starts with `-`, as in `"-createdAt"`.
+ */
+export interface IndexQuery {
+    /** Equality filters. These lead the index, in the order given. */
+    equality?: readonly string[];
+    /**
+     * Sort fields, after every equality.
+     * `"createdAt"` is ascending. `"-createdAt"` is descending.
+     */
+    sort?: readonly string[];
+    /**
+     * Range filters (`$gt`, `$lt`, `$in`), after the sort.
+     * The first of these bounds the scan. Fields after it do not narrow it further.
+     */
+    range?: readonly string[];
+    unique?: boolean;
+    sparse?: boolean;
+    name?: string;
+}
+
+/**
+ * A MongoDB index. `keys` is the prefix order: `["organisationId", "-createdAt"]`
+ * serves queries on `organisationId`, not queries on `createdAt` alone.
+ * Prefer `defineIndex` so the order follows the query.
+ */
+export interface SchemaIndex {
+    keys: readonly string[];
+    unique?: boolean;
+    /** Skip documents that do not contain the indexed fields. */
+    sparse?: boolean;
+    /** Applied when the index is created. An equivalent existing index is kept as-is. */
+    name?: string;
+}
+
 export type BaseField = {
     required?: boolean;
     optional?: boolean;
+    /**
+     * Create a unique MongoDB index.
+     * When the field can be omitted, the index is sparse so other documents may leave it unset.
+     */
     unique?: boolean;
+    /** Create an ascending index. Ignored when `unique` is set, since that index already covers equality lookups. */
+    index?: boolean;
     transform?: (value: string) => unknown;
 }
 

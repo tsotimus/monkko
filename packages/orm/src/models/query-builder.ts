@@ -120,6 +120,17 @@ export class SingleQueryBuilderImpl<Doc extends Document>
   extends QueryBuilderBase<Doc, WithId<Doc> | null>
   implements SingleQueryBuilder<Doc>
 {
+  constructor(
+    collection: Collection<Doc>,
+    schema: SchemaDefinition,
+    monkkoClient: MonkkoClient,
+    filter: Filter<Doc>,
+    toJSONFunc: (doc: WithId<Doc>) => Prettify<JSONSerialized<WithId<Doc>>>,
+    private readonly miss = false,
+  ) {
+    super(collection, schema, monkkoClient, filter, toJSONFunc);
+  }
+
   populate<T, K extends keyof Doc>(
     field: K,
     options: PopulateOptions = {},
@@ -135,6 +146,10 @@ export class SingleQueryBuilderImpl<Doc extends Document>
   }
 
   protected async executeQuery(): Promise<WithId<Doc> | null> {
+    if (this.miss) {
+      return null;
+    }
+
     const doc = await this.collection.findOne(this.filter);
 
     if (!doc) {

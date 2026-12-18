@@ -7,6 +7,7 @@ import type {
   DeleteResult,
   ObjectId,
 } from "mongodb";
+import type { SchemaIndex } from "../schemas/types";
 
 /**
  * Flattens a complex type into a simpler object type for better readability in tooltips.
@@ -105,11 +106,35 @@ export type JSONSerialized<T> = T extends Primitives
   ? { [K in keyof T]: JSONSerialized<T[K]> }
   : T;
 
+export interface SyncIndexesResult {
+  /** Index names created by this call. */
+  created: string[];
+  /** Index names that already matched the schema. */
+  existing: string[];
+}
+
 export interface Model<Doc> {
   find(filter?: Filter<Doc>): QueryBuilder<Doc>;
+  /**
+   * Load one document by its `_id` index.
+   * Accepts an ObjectId or a 24-character hex string.
+   * Any other value resolves to null and does not query the database.
+   */
+  findById(id: string | ObjectId): SingleQueryBuilder<Doc>;
   findOne(filter: Filter<Doc>): SingleQueryBuilder<Doc>;
   create(doc: CreateDocument<Doc>): Promise<InsertOneResult<Doc>>;
   update(filter: Filter<Doc>, update: UpdateFilter<Doc>): Promise<UpdateResult>;
   delete(filter: Filter<Doc>): Promise<DeleteResult>;
+  /**
+   * Indexes this model will create. Includes field `unique` / `index` flags
+   * and compound `indexes` from the schema.
+   */
+  readonly indexes: readonly SchemaIndex[];
+  /**
+   * Create schema indexes that are not already present.
+   * Checks the collection on every call. `create` and `update` wait for this
+   * once per process, then skip the check.
+   */
+  syncIndexes(): Promise<SyncIndexesResult>;
   toJSON(doc: WithId<Doc>): Prettify<JSONSerialized<WithId<Doc>>>;
 } 

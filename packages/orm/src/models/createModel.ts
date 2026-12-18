@@ -1,8 +1,12 @@
 import type { SchemaDefinition } from "../schemas/defineSchema";
+import { schemaIndexes } from "../schemas/indexes";
 import type { MonkkoClient } from "../connections/createConnection";
-import type { Filter, Document, UpdateFilter, WithId } from "mongodb";
+import type { Filter, Document, UpdateFilter, WithId, ObjectId } from "mongodb";
 import type { Model, QueryBuilder, SingleQueryBuilder } from "./types";
 import { toPlainJSON } from "../utils/toPlainJSON";
+import { filterById, parseDocumentId } from "./documentId";
+import { rethrowWriteError } from "./errors";
+import { createIndexSync } from "./syncIndexes";
 
 interface InputSchema {
   safeParse(data: unknown): {
@@ -24,7 +28,9 @@ export function createModel<
   Doc extends Document,
   S extends SchemaDefinition = SchemaDefinition,
 >(schema: S, monkkoClient: MonkkoClient, inputSchema: InputSchema): Model<Doc> {
+  const indexes = schemaIndexes(schema);
   const coll = monkkoClient.client.db(schema.db).collection<Doc>(schema.collection);
+  const indexSync = createIndexSync(coll, schema.collection, indexes);
 
   // Register the schema for populate functionality
   registerSchema(schema);
@@ -44,6 +50,28 @@ export function createModel<
       );
     },
 
+    findById(id: string | ObjectId): SingleQueryBuilder<Doc> {
+      const objectId = parseDocumentId(id);
+      if (!objectId) {
+        return new SingleQueryBuilderImpl<Doc>(
+          coll,
+          schema,
+          monkkoClient,
+          {},
+          toJSON,
+          true,
+        );
+      }
+
+      return new SingleQueryBuilderImpl<Doc>(
+        coll,
+        schema,
+        monkkoClient,
+        filterById<Doc>(objectId),
+        toJSON,
+      );
+    },
+
     findOne(filter: Filter<Doc>): SingleQueryBuilder<Doc> {
       return new SingleQueryBuilderImpl<Doc>(
         coll,
@@ -54,14 +82,19 @@ export function createModel<
       );
     },
 
-    update(filter: Filter<Doc>, update: UpdateFilter<Doc>) {
+    async update(filter: Filter<Doc>, update: UpdateFilter<Doc>) {
       // Note: Timestamp functionality is currently limited by MongoDB's strict TypeScript definitions
       // The user's Doc type should include createdAt/updatedAt fields when timestamps are enabled
       // but MongoDB's UpdateFilter type doesn't recognize dynamically added fields
 
       // For now, we disable timestamps in update operations to maintain type safety
       // TODO: Implement proper timestamp support when MongoDB's types are more flexible
-      return coll.updateOne(filter, update);
+      await indexSync.ensure();
+      try {
+        return await coll.updateOne(filter, update);
+      } catch (error) {
+        rethrowWriteError(error);
+      }
     },
 
     async create(doc: CreateDocument<Doc>) {
@@ -72,6 +105,8 @@ export function createModel<
         }
         throw new Error("Document failed schema validation");
       }
+
+      await indexSync.ensure();
 
       // Apply field transformations (e.g., convert strings to ObjectIds for objectId fields)
       const transformedDoc = { ...doc } as Record<string, unknown>;
@@ -88,11 +123,21 @@ export function createModel<
 
       // Use untyped collection to avoid type assertion issues
       const untypedColl = monkkoClient.client.db(schema.db).collection(schema.collection);
-      return untypedColl.insertOne(transformedDoc);
+      try {
+        return await untypedColl.insertOne(transformedDoc);
+      } catch (error) {
+        rethrowWriteError(error);
+      }
     },
 
     delete(filter: Filter<Doc>) {
       return coll.deleteOne(filter);
+    },
+
+    indexes,
+
+    syncIndexes() {
+      return indexSync.sync();
     },
 
     toJSON,
