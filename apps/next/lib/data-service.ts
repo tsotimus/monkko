@@ -2,9 +2,7 @@ import userModel, {
   type UserDocument,
   type UserDocumentPopulated,
 } from "@/models/User";
-import organisationModel, {
-  type OrganisationDocument,
-} from "@/models/Organisation";
+import organisationModel from "@/models/Organisation";
 import { ObjectId } from "mongodb";
 import { JSONSerialized } from "@monkko/orm";
 
@@ -144,7 +142,7 @@ export async function getPopulateTestData(): Promise<{
     // Using the actual populate functionality
     const usersWithPopulate = await userModel
       .find({})
-      .populate<OrganisationDocument, "organisationId">("organisationId")
+      .populate("organisationId")
       .toJSON();
 
     return {
