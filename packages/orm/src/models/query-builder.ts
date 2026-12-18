@@ -10,12 +10,17 @@ import type {
   Prettify,
   JSONSerialized,
 } from "./types";
-import type { ObjectIdField } from "../schemas/fields/field-types/objectId";
 
 // Internal populate info
 interface PopulateInfo {
   fields: string[];
   options: PopulateOptions;
+  explicitStrategy: boolean;
+}
+
+interface LookupTarget {
+  fieldName: string;
+  from: string;
 }
 
 // Global registry for schemas to help with populate
@@ -39,19 +44,90 @@ abstract class QueryBuilderBase<Doc extends Document, TReturn>
   ) {}
 
   protected _populate(field: string, options: PopulateOptions = {}) {
-    const fieldArray = [field];
-
-    const totalFields =
-      this.populates.reduce((acc, p) => acc + p.fields.length, 0) +
-      fieldArray.length;
-    const defaultStrategy = totalFields >= 2 ? "aggregation" : "multiple";
-
     this.populates.push({
-      fields: fieldArray,
-      options: { strategy: defaultStrategy, ...options },
+      fields: [field],
+      options: { ...options },
+      explicitStrategy: options.strategy !== undefined,
     });
 
+    const totalFields = this.populates.reduce(
+      (count, populate) => count + populate.fields.length,
+      0,
+    );
+    const defaultStrategy = totalFields >= 2 ? "aggregation" : "multiple";
+
+    for (const populate of this.populates) {
+      if (!populate.explicitStrategy) {
+        populate.options.strategy = defaultStrategy;
+      }
+    }
+
     return this;
+  }
+
+  protected async loadPopulatedDocuments(limit?: number): Promise<WithId<Doc>[]> {
+    const { lookups, queryFields } = this.partitionPopulates();
+
+    let docs: WithId<Doc>[];
+    if (lookups.length > 0) {
+      docs = await this.aggregateWithLookups(lookups, limit);
+    } else if (limit === 1) {
+      const doc = await this.collection.findOne(this.filter);
+      docs = doc ? [doc] : [];
+    } else {
+      docs = await this.collection.find(this.filter || {}).toArray();
+    }
+
+    if (docs.length === 0 || queryFields.length === 0) {
+      return docs;
+    }
+
+    await executePopulateWithMultipleQueries(
+      docs,
+      queryFields,
+      this.schema,
+      this.monkkoClient,
+    );
+
+    return docs;
+  }
+
+  private partitionPopulates(): { lookups: LookupTarget[]; queryFields: string[] } {
+    const lookups: LookupTarget[] = [];
+    const queryFields: string[] = [];
+
+    for (const populateInfo of this.populates) {
+      for (const fieldName of populateInfo.fields) {
+        if (populateInfo.options.strategy !== "aggregation") {
+          queryFields.push(fieldName);
+          continue;
+        }
+
+        const referenced = referencedSchemaFor(fieldName, this.schema);
+        if (!referenced) continue;
+
+        // $lookup can only join a collection in the same database.
+        if (referenced.db === this.schema.db) {
+          lookups.push({ fieldName, from: referenced.collection });
+        } else {
+          queryFields.push(fieldName);
+        }
+      }
+    }
+
+    return { lookups, queryFields };
+  }
+
+  private aggregateWithLookups(
+    lookups: LookupTarget[],
+    limit?: number,
+  ): Promise<WithId<Doc>[]> {
+    const pipeline: Document[] = [{ $match: this.filter ?? {} }];
+    if (limit !== undefined) {
+      pipeline.push({ $limit: limit });
+    }
+    pipeline.push(...aggregationPopulateStages(lookups));
+    return this.collection.aggregate<WithId<Doc>>(pipeline).toArray();
   }
 
   protected abstract executeQuery(): Promise<TReturn>;
@@ -86,33 +162,8 @@ export class QueryBuilderImpl<Doc extends Document>
     return docs.map(this.toJSONFunc);
   }
 
-  protected async executeQuery(): Promise<WithId<Doc>[]> {
-    const docs = await this.collection.find(this.filter || {}).toArray();
-
-    if (!docs || (Array.isArray(docs) && docs.length === 0)) {
-      return docs as WithId<Doc>[];
-    }
-
-    // Process populates
-    const documentsToProcess = Array.isArray(docs) ? docs : [docs];
-
-    for (const populateInfo of this.populates) {
-      // For now, we'll implement only the multiple queries strategy
-      if (
-        populateInfo.options.strategy === "multiple" ||
-        populateInfo.options.strategy === undefined
-      ) {
-        await executePopulateWithMultipleQueries(
-          documentsToProcess as WithId<Doc>[],
-          populateInfo,
-          this.schema,
-          this.monkkoClient,
-        );
-      }
-      // TODO: Add aggregation strategy implementation
-    }
-
-    return docs as WithId<Doc>[];
+  protected executeQuery(): Promise<WithId<Doc>[]> {
+    return this.loadPopulatedDocuments();
   }
 }
 
@@ -135,63 +186,121 @@ export class SingleQueryBuilderImpl<Doc extends Document>
   }
 
   protected async executeQuery(): Promise<WithId<Doc> | null> {
-    const doc = await this.collection.findOne(this.filter);
-
-    if (!doc) {
-      return null;
-    }
-
-    // Process populates
-    const documentsToProcess = [doc];
-
-    for (const populateInfo of this.populates) {
-      // For now, we'll implement only the multiple queries strategy
-      if (
-        populateInfo.options.strategy === "multiple" ||
-        populateInfo.options.strategy === undefined
-      ) {
-        await executePopulateWithMultipleQueries(
-          documentsToProcess as WithId<Doc>[],
-          populateInfo,
-          this.schema,
-          this.monkkoClient,
-        );
-      }
-      // TODO: Add aggregation strategy implementation
-    }
-
-    return doc as WithId<Doc> | null;
+    const docs = await this.loadPopulatedDocuments(1);
+    return docs[0] ?? null;
   }
+}
+
+function referencedSchemaFor(
+  fieldName: string,
+  schema: SchemaDefinition,
+): SchemaDefinition | null {
+  const fieldDef = schema.fields[fieldName];
+
+  if (!fieldDef || fieldDef.type !== "objectId") {
+    console.warn(`Field ${fieldName} is not an ObjectId field or doesn't exist in schema`);
+    return null;
+  }
+
+  const ref = fieldDef.ref;
+  if (!ref) {
+    console.warn(`Field ${fieldName} doesn't have a ref property`);
+    return null;
+  }
+
+  const referencedSchema = schemaRegistry.get(ref);
+  if (!referencedSchema) {
+    console.warn(`Referenced schema ${ref} not found in registry. Make sure to register all schemas.`);
+    return null;
+  }
+
+  return referencedSchema;
+}
+
+function aggregationPopulateStages(lookups: LookupTarget[]): Document[] {
+  const stages: Document[] = [];
+  const tempFields: string[] = [];
+  const populatedFields: Record<string, Document> = {};
+
+  for (const lookup of lookups) {
+    const tempField = `__monkko_${lookup.fieldName}`;
+    tempFields.push(tempField);
+    stages.push({
+      $lookup: {
+        from: lookup.from,
+        localField: lookup.fieldName,
+        foreignField: "_id",
+        as: tempField,
+      },
+    });
+    populatedFields[lookup.fieldName] = populatedFieldExpression(lookup.fieldName, tempField);
+  }
+
+  stages.push({ $set: populatedFields });
+  stages.push({ $unset: tempFields });
+  return stages;
+}
+
+function populatedFieldExpression(fieldName: string, tempField: string): Document {
+  const original = `$${fieldName}`;
+  const lookedUp = `$${tempField}`;
+
+  return {
+    $switch: {
+      branches: [
+        {
+          case: { $eq: [{ $type: original }, "missing"] },
+          then: "$$REMOVE",
+        },
+        {
+          case: { $eq: [original, null] },
+          then: null,
+        },
+        {
+          case: { $isArray: original },
+          then: {
+            $map: {
+              input: original,
+              as: "refId",
+              in: {
+                $let: {
+                  vars: {
+                    match: {
+                      $arrayElemAt: [
+                        {
+                          $filter: {
+                            input: lookedUp,
+                            as: "refDoc",
+                            cond: { $eq: ["$$refDoc._id", "$$refId"] },
+                          },
+                        },
+                        0,
+                      ],
+                    },
+                  },
+                  in: { $ifNull: ["$$match", "$$refId"] },
+                },
+              },
+            },
+          },
+        },
+      ],
+      default: {
+        $ifNull: [{ $arrayElemAt: [lookedUp, 0] }, original],
+      },
+    },
+  };
 }
 
 async function executePopulateWithMultipleQueries<Doc>(
   documents: WithId<Doc>[],
-  populateInfo: PopulateInfo,
+  fields: string[],
   schema: SchemaDefinition,
-  monkkoClient: MonkkoClient
+  monkkoClient: MonkkoClient,
 ) {
-  for (const fieldName of populateInfo.fields) {
-    // Find the field definition in the schema
-    const fieldDef = schema.fields[fieldName];
-    
-    if (!fieldDef || fieldDef.type !== 'objectId') {
-      console.warn(`Field ${fieldName} is not an ObjectId field or doesn't exist in schema`);
-      continue;
-    }
-
-    // Get the ref from the field definition
-    const ref = (fieldDef as ObjectIdField).ref;
-    if (!ref) {
-      console.warn(`Field ${fieldName} doesn't have a ref property`);
-      continue;
-    }
-
-    // Get the referenced schema to find the correct collection
-    const referencedSchema = schemaRegistry.get(ref);
-    if (!referencedSchema) {
-      console.warn(`Referenced schema ${ref} not found in registry. Make sure to register all schemas.`);
-      continue;
-    }
+  for (const fieldName of fields) {
+    const referencedSchema = referencedSchemaFor(fieldName, schema);
+    if (!referencedSchema) continue;
 
     // Collect all the IDs to populate
     const idsToPopulate = new Set<string>();
