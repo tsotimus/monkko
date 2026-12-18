@@ -9,9 +9,9 @@ export interface BooleanField extends BooleanFieldProps {
     type: 'boolean';
 }
 
-export const createBooleanField = (props: BooleanFieldProps): BooleanField => {
+export const createBooleanField = <const T extends BooleanFieldProps>(props: T) => {
     return {
         ...props,
-        type: 'boolean',
+        type: 'boolean' as const,
     }
 }

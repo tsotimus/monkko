@@ -1,5 +1,6 @@
+import { Organisation } from "@/schemas/Organisation.monkko";
 import { User } from "@/schemas/User.monkko";
-import { CreateUserSchema } from "@/types/monko/User.schema";
+import { CreateUserSchema } from "@/types/monkko/User.schema";
 import { createModel } from "@monkko/orm/models";
 import { MongoClient } from "@/lib/MongoClient";
 import type { OrganisationDocument } from "./Organisation";
@@ -33,6 +34,9 @@ export type UserDocumentPopulated = {
   organisationId?: OrganisationDocument;
 };
 
-const userModel = createModel<UserDocument>(User, MongoClient, CreateUserSchema);
+const userModel = createModel(User, MongoClient, CreateUserSchema, {
+  User,
+  Organisation,
+});
 
 export default userModel;

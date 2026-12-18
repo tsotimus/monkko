@@ -13,9 +13,9 @@ export interface StringField extends StringFieldProps {
     type: "string";
 }
 
-export const createStringField = (props: StringFieldProps): StringField => {
+export const createStringField = <const T extends StringFieldProps>(props: T) => {
     return {
         ...props,
-        type: 'string',
+        type: 'string' as const,
     }
 }

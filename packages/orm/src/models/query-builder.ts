@@ -6,23 +6,21 @@ import type {
   PopulateOptions,
   QueryBuilder,
   SingleQueryBuilder,
-  Populate,
   Prettify,
   JSONSerialized,
+  PopulateResult,
 } from "./types";
 import type { ObjectIdField } from "../schemas/fields/field-types/objectId";
+import { getSchema } from "./schema-registry";
+
+export { registerSchema } from "./schema-registry";
+
+type SchemaRegistry = Record<string, SchemaDefinition>;
 
 // Internal populate info
 interface PopulateInfo {
   fields: string[];
   options: PopulateOptions;
-}
-
-// Global registry for schemas to help with populate
-const schemaRegistry = new Map<string, SchemaDefinition>();
-
-export function registerSchema(schema: SchemaDefinition) {
-  schemaRegistry.set(schema.name, schema);
 }
 
 abstract class QueryBuilderBase<Doc extends Document, TReturn>
@@ -69,16 +67,24 @@ abstract class QueryBuilderBase<Doc extends Document, TReturn>
   }
 }
 
-export class QueryBuilderImpl<Doc extends Document>
+export class QueryBuilderImpl<
+  Doc extends Document,
+  Schema extends SchemaDefinition = SchemaDefinition,
+  Registry extends SchemaRegistry = Record<string, never>,
+>
   extends QueryBuilderBase<Doc, WithId<Doc>[]>
-  implements QueryBuilder<Doc>
+  implements QueryBuilder<Doc, Schema, Registry>
 {
-  populate<T, K extends keyof Doc>(
+  populate<T = void, K extends keyof Doc = keyof Doc>(
     field: K,
-    options: PopulateOptions = {},
-  ): QueryBuilder<Prettify<Populate<Doc, K, T>>> {
+    options?: PopulateOptions,
+  ): QueryBuilder<PopulateResult<Doc, Schema, Registry, K, T>, Schema, Registry> {
     this._populate(field as string, options);
-    return this as unknown as QueryBuilder<Prettify<Populate<Doc, K, T>>>;
+    return this as unknown as QueryBuilder<
+      PopulateResult<Doc, Schema, Registry, K, T>,
+      Schema,
+      Registry
+    >;
   }
 
   async toJSON() {
@@ -116,16 +122,24 @@ export class QueryBuilderImpl<Doc extends Document>
   }
 }
 
-export class SingleQueryBuilderImpl<Doc extends Document>
+export class SingleQueryBuilderImpl<
+  Doc extends Document,
+  Schema extends SchemaDefinition = SchemaDefinition,
+  Registry extends SchemaRegistry = Record<string, never>,
+>
   extends QueryBuilderBase<Doc, WithId<Doc> | null>
-  implements SingleQueryBuilder<Doc>
+  implements SingleQueryBuilder<Doc, Schema, Registry>
 {
-  populate<T, K extends keyof Doc>(
+  populate<T = void, K extends keyof Doc = keyof Doc>(
     field: K,
-    options: PopulateOptions = {},
-  ): SingleQueryBuilder<Prettify<Populate<Doc, K, T>>> {
+    options?: PopulateOptions,
+  ): SingleQueryBuilder<PopulateResult<Doc, Schema, Registry, K, T>, Schema, Registry> {
     this._populate(field as string, options);
-    return this as unknown as SingleQueryBuilder<Prettify<Populate<Doc, K, T>>>;
+    return this as unknown as SingleQueryBuilder<
+      PopulateResult<Doc, Schema, Registry, K, T>,
+      Schema,
+      Registry
+    >;
   }
 
   async toJSON() {
@@ -187,7 +201,7 @@ async function executePopulateWithMultipleQueries<Doc>(
     }
 
     // Get the referenced schema to find the correct collection
-    const referencedSchema = schemaRegistry.get(ref);
+    const referencedSchema = getSchema(ref);
     if (!referencedSchema) {
       console.warn(`Referenced schema ${ref} not found in registry. Make sure to register all schemas.`);
       continue;

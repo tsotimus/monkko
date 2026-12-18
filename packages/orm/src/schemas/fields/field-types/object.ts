@@ -1,8 +1,12 @@
-import { BaseField, ObjectField, MonkkoField } from '../../types';
+import { BaseField, MonkkoField } from '../../types';
 
-export function createObjectField<T extends Record<string, MonkkoField>>(
-  schema: T,
-  opts?: BaseField
-): ObjectField<T> {
-  return { ...opts, type: 'object', schema };
+export function createObjectField<
+  const T extends Record<string, MonkkoField>,
+  const O extends BaseField = BaseField,
+>(schema: T, opts?: O): O & { type: "object"; schema: T } {
+  return {
+    ...opts,
+    type: "object",
+    schema,
+  } as O & { type: "object"; schema: T };
 }

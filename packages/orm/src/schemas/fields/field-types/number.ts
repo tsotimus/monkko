@@ -11,9 +11,9 @@ export interface NumberField extends NumberFieldProps {
     type: "number";
 }
 
-export const createNumberField = (props: NumberFieldProps): NumberField => { 
+export const createNumberField = <const T extends NumberFieldProps>(props: T) => {
     return {
         ...props,
-        type: 'number',
+        type: 'number' as const,
     }
 }

@@ -1,5 +1,5 @@
 import { createObjectField } from './fields/field-types/object';
-import type { BaseField, MonkkoField, ObjectField } from './types';
+import type { BaseField, MonkkoField } from './types';
 
 /**
  * Defines an embedded sub-document schema for reuse in other schemas.
@@ -7,6 +7,6 @@ import type { BaseField, MonkkoField, ObjectField } from './types';
  */
 export function defineSubDocument<const T extends Record<string, MonkkoField>>(
   schema: T
-): (opts?: BaseField) => ObjectField<T> {
-  return (opts) => createObjectField(schema, opts);
+) {
+  return <const O extends BaseField>(opts?: O) => createObjectField(schema, opts);
 } 

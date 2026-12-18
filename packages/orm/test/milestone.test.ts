@@ -63,28 +63,16 @@ type AddressDocument = {
   zip: string;
 };
 
-type OrganisationDocument = {
-  _id: ObjectId;
-  name: string;
-};
-
-type UserDocument = {
-  _id: ObjectId;
-  name: string;
-  email: string;
-  joinedAt: Date;
-  address?: AddressDocument;
-  organisationId: ObjectId;
-};
-
 const uri = process.env.MONGO_URI ?? "mongodb://admin:password@127.0.0.1:27017/?authSource=admin";
 const monkko = createMonkkoClient({ uri });
-const organisationModel = createModel<OrganisationDocument>(
+const registry = { User, Organisation };
+const organisationModel = createModel(
   Organisation,
   monkko,
   CreateOrganisationSchema,
+  registry,
 );
-const userModel = createModel<UserDocument>(User, monkko, CreateUserSchema);
+const userModel = createModel(User, monkko, CreateUserSchema, registry);
 
 const address: AddressDocument = {
   street: "1 Main",
@@ -144,6 +132,7 @@ describe("model milestone", () => {
       organisationId: organisationId.toHexString(),
     };
 
+    // @ts-expect-error email is required, so this input is not a user document
     await expect(userModel.create(invalid)).rejects.toThrow();
     expect(await users.countDocuments()).toBe(before);
   });
@@ -172,7 +161,7 @@ describe("model milestone", () => {
 
     const populated = await userModel
       .findOne({ _id: created.insertedId })
-      .populate<OrganisationDocument, "organisationId">("organisationId");
+      .populate("organisationId");
 
     expect(populated?.organisationId).toMatchObject({ name: "Acme" });
     expect(populated?.organisationId._id.equals(organisationId)).toBe(true);
@@ -189,7 +178,7 @@ describe("model milestone", () => {
 
     const json = await userModel
       .findOne({ _id: created.insertedId })
-      .populate<OrganisationDocument, "organisationId">("organisationId")
+      .populate("organisationId")
       .toJSON();
 
     expect(json).toEqual({

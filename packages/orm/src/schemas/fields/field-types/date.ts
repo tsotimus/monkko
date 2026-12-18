@@ -8,9 +8,9 @@ export interface DateField extends DateFieldProps {
     type: "date";
 }
 
-export const createDateField = (props: DateFieldProps): DateField => {
+export const createDateField = <const T extends DateFieldProps>(props: T) => {
     return {
         ...props,
-        type: 'date',
+        type: 'date' as const,
     }
 }
