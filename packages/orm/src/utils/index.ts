@@ -1,5 +1,7 @@
 import { ObjectId } from "mongodb";
 
+export { toPlainJSON } from "./toPlainJSON";
+
 /**
  * Check if a value is a valid MongoDB ObjectId.
  * @param value - The value to check.

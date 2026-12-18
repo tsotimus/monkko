@@ -1,4 +1,5 @@
 import { Organisation } from "@/schemas/Organisation.monkko";
+import { CreateOrganisationSchema } from "@/types/monko/Organisation.schema";
 import { createModel } from "@monkko/orm/models";
 import { MongoClient } from "@/lib/MongoClient";
 import type { ObjectId } from "mongodb";
@@ -12,6 +13,10 @@ export type OrganisationDocument = {
   industry?: string;
 }
 
-const organisationModel = createModel<OrganisationDocument>(Organisation, MongoClient);
+const organisationModel = createModel<OrganisationDocument>(
+  Organisation,
+  MongoClient,
+  CreateOrganisationSchema,
+);
 
 export default organisationModel;

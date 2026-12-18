@@ -16,7 +16,9 @@
     "generate": {
       "cache": false
     },
-    "test": {},
+    "test": {
+      "env": ["MONGO_URI"]
+    },
     "@monkko/cli-testing#test": {
       "dependsOn": ["generate"]
     },
