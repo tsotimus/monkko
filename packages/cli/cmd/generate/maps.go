@@ -37,31 +37,7 @@ func mapToSchema(varName string, schemaMap map[string]interface{}, debug bool) (
 		if debug {
 			fmt.Println("......... Found fields object. Parsing fields...")
 		}
-		fields := make(map[string]Field)
-		for fieldName, fieldVal := range fieldsMap {
-			fieldObj, ok := fieldVal.(map[string]interface{})
-			if !ok {
-				continue
-			}
-			field := Field{}
-			if fType, ok := fieldObj["type"].(string); ok {
-				field.Type = fType
-			}
-			if required, ok := fieldObj["required"].(bool); ok {
-				field.Required = required
-			}
-			if unique, ok := fieldObj["unique"].(bool); ok {
-				field.Unique = unique
-			}
-			if optional, ok := fieldObj["optional"].(bool); ok {
-				field.Optional = optional
-			}
-			if debug {
-				fmt.Printf("............... Found field: %s, Type: %s\n", fieldName, field.Type)
-			}
-			fields[fieldName] = field
-		}
-		schema.Fields = fields
+		schema.Fields = parseFields(fieldsMap, debug)
 	}
 
 	// Extract options
@@ -80,4 +56,35 @@ func mapToSchema(varName string, schemaMap map[string]interface{}, debug bool) (
 	}
 
 	return schema, nil
+}
+
+func parseFields(fieldsMap map[string]interface{}, debug bool) map[string]Field {
+	fields := make(map[string]Field)
+	for fieldName, fieldVal := range fieldsMap {
+		fieldObj, ok := fieldVal.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		field := Field{}
+		if fType, ok := fieldObj["type"].(string); ok {
+			field.Type = fType
+		}
+		if required, ok := fieldObj["required"].(bool); ok {
+			field.Required = required
+		}
+		if unique, ok := fieldObj["unique"].(bool); ok {
+			field.Unique = unique
+		}
+		if optional, ok := fieldObj["optional"].(bool); ok {
+			field.Optional = optional
+		}
+		if nested, ok := fieldObj["fields"].(map[string]interface{}); ok {
+			field.Fields = parseFields(nested, debug)
+		}
+		if debug {
+			fmt.Printf("............... Found field: %s, Type: %s\n", fieldName, field.Type)
+		}
+		fields[fieldName] = field
+	}
+	return fields
 }
