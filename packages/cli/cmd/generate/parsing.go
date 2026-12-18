@@ -75,7 +75,46 @@ func parseSchemaFile(filename string, debug bool) ([]Schema, error) {
 	}
 
 	// Step 3: Walk the AST to find 'defineSchema' calls
-	return findSchemasInAST(program, jsCode, debug)
+	ctx := &parseContext{
+		subdocs:   collectSubDocuments(program),
+		cache:     map[string]map[string]interface{}{},
+		resolving: map[string]bool{},
+	}
+	return findSchemasInAST(program, ctx, debug)
+}
+
+type parseContext struct {
+	subdocs   map[string]ast.Expression
+	cache     map[string]map[string]interface{}
+	resolving map[string]bool
+}
+
+func (ctx *parseContext) subdocFields(name string) (map[string]interface{}, bool, error) {
+	if ctx == nil {
+		return nil, false, nil
+	}
+	if cached, ok := ctx.cache[name]; ok {
+		return cached, true, nil
+	}
+	node, ok := ctx.subdocs[name]
+	if !ok {
+		return nil, false, nil
+	}
+	if ctx.resolving[name] {
+		return nil, false, fmt.Errorf("circular subdocument %s", name)
+	}
+	ctx.resolving[name] = true
+	val, err := convertASTNodeToValue(node, ctx)
+	ctx.resolving[name] = false
+	if err != nil {
+		return nil, false, err
+	}
+	fields, ok := val.(map[string]interface{})
+	if !ok {
+		return nil, false, fmt.Errorf("subdocument %s is not an object", name)
+	}
+	ctx.cache[name] = fields
+	return fields, true, nil
 }
 
 // getDefineSchemaCallee recursively traverses an expression to find the "defineSchema" identifier.
@@ -132,7 +171,7 @@ func processBindings(bindings []*ast.Binding, calleeFn func(ast.Expression) *ast
 	return nil
 }
 
-func findSchemasInAST(program *ast.Program, jsCode string, debug bool) ([]Schema, error) {
+func findSchemasInAST(program *ast.Program, ctx *parseContext, debug bool) ([]Schema, error) {
 	var schemas []Schema
 
 	processNode := func(varName, callee *ast.Identifier, callExpr *ast.CallExpression) error {
@@ -153,7 +192,7 @@ func findSchemasInAST(program *ast.Program, jsCode string, debug bool) ([]Schema
 		}
 
 		// Convert AST object to map[string]interface{}
-		schemaMapInterface, err := convertASTNodeToValue(schemaObjNode)
+		schemaMapInterface, err := convertASTNodeToValue(schemaObjNode, ctx)
 		if err != nil {
 			return fmt.Errorf("error converting schema AST to map for '%s': %w", varName.Name.String(), err)
 		}
@@ -201,6 +240,73 @@ func findSchemasInAST(program *ast.Program, jsCode string, debug bool) ([]Schema
 	return schemas, nil
 }
 
+func collectSubDocuments(program *ast.Program) map[string]ast.Expression {
+	subdocs := map[string]ast.Expression{}
+	record := func(name *ast.Identifier, callExpr *ast.CallExpression) {
+		if calleeName(callExpr.Callee) != "defineSubDocument" || len(callExpr.ArgumentList) != 1 {
+			return
+		}
+		subdocs[name.Name.String()] = callExpr.ArgumentList[0]
+	}
+
+	for _, stmt := range program.Body {
+		bindings := []*ast.Binding{}
+		if varStmt, ok := stmt.(*ast.VariableStatement); ok {
+			bindings = varStmt.List
+		}
+		if lexDecl, ok := stmt.(*ast.LexicalDeclaration); ok {
+			bindings = lexDecl.List
+		}
+		for _, binding := range bindings {
+			callExpr, ok := binding.Initializer.(*ast.CallExpression)
+			if !ok {
+				continue
+			}
+			if varName, ok := binding.Target.(*ast.Identifier); ok {
+				record(varName, callExpr)
+			}
+		}
+		exprStmt, ok := stmt.(*ast.ExpressionStatement)
+		if !ok {
+			continue
+		}
+		assignExpr, ok := exprStmt.Expression.(*ast.AssignExpression)
+		if !ok {
+			continue
+		}
+		dotExpr, ok := assignExpr.Left.(*ast.DotExpression)
+		if !ok {
+			continue
+		}
+		exports, ok := dotExpr.Left.(*ast.Identifier)
+		if !ok || exports.Name.String() != "exports" {
+			continue
+		}
+		callExpr, ok := assignExpr.Right.(*ast.CallExpression)
+		if !ok {
+			continue
+		}
+		record(&dotExpr.Identifier, callExpr)
+	}
+	return subdocs
+}
+
+func calleeName(expr ast.Expression) string {
+	switch e := expr.(type) {
+	case *ast.Identifier:
+		return e.Name.String()
+	case *ast.DotExpression:
+		return e.Identifier.Name.String()
+	case *ast.SequenceExpression:
+		if len(e.Sequence) == 0 {
+			return ""
+		}
+		return calleeName(e.Sequence[len(e.Sequence)-1])
+	default:
+		return ""
+	}
+}
+
 // getKeyFromPropertyKeyed extracts the string key from a property in an AST object literal.
 // It supports both identifiers (e.g., { name: ... }) and string literals (e.g., { "name": ... }).
 func getKeyFromPropertyKeyed(prop *ast.PropertyKeyed) (string, error) {
@@ -215,7 +321,7 @@ func getKeyFromPropertyKeyed(prop *ast.PropertyKeyed) (string, error) {
 // convertASTNodeToValue recursively converts an AST expression node into a Go interface{}.
 // It handles literals, objects, and the special `fields.type()` call expressions
 // to build a map that can be passed to the `mapToSchema` function.
-func convertASTNodeToValue(node ast.Expression) (interface{}, error) {
+func convertASTNodeToValue(node ast.Expression, ctx *parseContext) (interface{}, error) {
 	switch n := node.(type) {
 	case *ast.StringLiteral:
 		return n.Value.String(), nil
@@ -236,7 +342,7 @@ func convertASTNodeToValue(node ast.Expression) (interface{}, error) {
 			if err != nil {
 				return nil, err
 			}
-			val, err := convertASTNodeToValue(prop.Value)
+			val, err := convertASTNodeToValue(prop.Value, ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -244,64 +350,37 @@ func convertASTNodeToValue(node ast.Expression) (interface{}, error) {
 		}
 		return objMap, nil
 	case *ast.CallExpression:
-		// Handle different types of call expressions
-		switch callee := n.Callee.(type) {
-		case *ast.DotExpression:
-			// This is for handling field definitions like `fields.string({ required: true })`
-			// The type is the identifier, e.g., "string" from "fields.string"
-			fieldType := callee.Identifier.Name.String()
-
-			var configMap map[string]interface{}
-			// The arguments to the call are the field configs
-			if len(n.ArgumentList) > 0 {
-				if argObj, ok := n.ArgumentList[0].(*ast.ObjectLiteral); ok {
-					val, err := convertASTNodeToValue(argObj)
-					if err != nil {
-						return nil, err
-					}
-					if val != nil {
-						configMap, _ = val.(map[string]interface{})
-					}
-				}
-			}
-			if configMap == nil {
-				configMap = make(map[string]interface{})
-			}
-
-			// Inject the "type" property, which mapToSchema expects
-			configMap["type"] = fieldType
-
-			return configMap, nil
-
-		case *ast.Identifier:
-			// This is for handling subdocument references like `Address({ optional: true })`
-			subdocType := callee.Name.String()
-
-			var configMap map[string]interface{}
-			// The arguments to the call are the subdocument configs
-			if len(n.ArgumentList) > 0 {
-				if argObj, ok := n.ArgumentList[0].(*ast.ObjectLiteral); ok {
-					val, err := convertASTNodeToValue(argObj)
-					if err != nil {
-						return nil, err
-					}
-					if val != nil {
-						configMap, _ = val.(map[string]interface{})
-					}
-				}
-			}
-			if configMap == nil {
-				configMap = make(map[string]interface{})
-			}
-
-			// Mark this as a subdocument type
-			configMap["type"] = subdocType
-
-			return configMap, nil
-
-		default:
+		name := calleeName(n.Callee)
+		if name == "" {
 			return nil, fmt.Errorf("unsupported call expression callee type: %T", n.Callee)
 		}
+
+		var configMap map[string]interface{}
+		if len(n.ArgumentList) > 0 {
+			if argObj, ok := n.ArgumentList[0].(*ast.ObjectLiteral); ok {
+				val, err := convertASTNodeToValue(argObj, ctx)
+				if err != nil {
+					return nil, err
+				}
+				if val != nil {
+					configMap, _ = val.(map[string]interface{})
+				}
+			}
+		}
+		if configMap == nil {
+			configMap = make(map[string]interface{})
+		}
+
+		if fields, ok, err := ctx.subdocFields(name); err != nil {
+			return nil, err
+		} else if ok {
+			configMap["type"] = "object"
+			configMap["fields"] = fields
+			return configMap, nil
+		}
+
+		configMap["type"] = name
+		return configMap, nil
 	default:
 		return nil, fmt.Errorf("unsupported AST node type for conversion: %T", n)
 	}

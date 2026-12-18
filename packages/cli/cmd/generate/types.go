@@ -9,10 +9,11 @@ type Schema struct {
 }
 
 type Field struct {
-	Type     string `json:"type"`
-	Required bool   `json:"required"`
-	Unique   bool   `json:"unique"`
-	Optional bool   `json:"optional"`
+	Type     string           `json:"type"`
+	Required bool             `json:"required"`
+	Unique   bool             `json:"unique"`
+	Optional bool             `json:"optional"`
+	Fields   map[string]Field `json:"fields,omitempty"`
 }
 
 type Options struct {

@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"text/template"
 )
@@ -67,10 +68,10 @@ func generateSchemaContent(schema Schema) (string, error) {
 	return result.String(), nil
 }
 
-func zodType(schemaType string, required bool) string {
+func zodType(field Field) string {
 	var zodSchema string
 
-	switch schemaType {
+	switch field.Type {
 	case "string":
 		zodSchema = "z.string()"
 	case "number":
@@ -81,15 +82,31 @@ func zodType(schemaType string, required bool) string {
 		zodSchema = "z.date()"
 	case "objectId":
 		zodSchema = "ObjectIdSchema"
+	case "object":
+		zodSchema = objectZod(field.Fields)
 	default:
 		zodSchema = "z.any()"
 	}
 
-	if !required {
+	if !field.Required {
 		zodSchema += ".optional()"
 	}
 
 	return zodSchema
+}
+
+func objectZod(fields map[string]Field) string {
+	names := make([]string, 0, len(fields))
+	for name := range fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		parts = append(parts, fmt.Sprintf("%s: %s", name, zodType(fields[name])))
+	}
+	return "z.object({ " + strings.Join(parts, ", ") + " })"
 }
 
 // generateUtilsFile generates the shared utils file with ObjectIdSchema

@@ -54,6 +54,51 @@ describe("monkko generate", () => {
     expect(schema).toContain("export const UpdateUserSchema = CreateUserSchema.partial()");
   });
 
+  it("generates nested objects, unique fields, and timestamps", async () => {
+    await access(binaryPath);
+    const directory = await mkdtemp(join(tmpdir(), "monkko-nested-"));
+    await writeFile(
+      join(directory, "monkko.config.json"),
+      JSON.stringify({ outputDir: "generated" }),
+    );
+    await writeFile(
+      join(directory, "User.monkko.ts"),
+      `import { defineSchema, defineSubDocument, fields } from "@monkko/orm";
+
+export const Address = defineSubDocument({
+  street: fields.string({ required: true }),
+  city: fields.string({ required: true }),
+  state: fields.string({ required: true }),
+  zip: fields.string({ required: true }),
+});
+
+export const User = defineSchema({
+  name: "User",
+  db: "myapp",
+  collection: "users",
+  fields: {
+    email: fields.string({ required: true, unique: true }),
+    address: Address({ optional: true }),
+  },
+  options: { timestamps: true },
+});
+`,
+    );
+
+    await execFileAsync(binaryPath, ["generate"], { cwd: directory });
+    const schema = await readFile(join(directory, "generated", "User.schema.ts"), "utf8");
+
+    expect(schema).toContain(
+      "z.object({ city: z.string(), state: z.string(), street: z.string(), zip: z.string() }).optional()",
+    );
+    expect(schema).not.toContain("z.any()");
+    expect(schema).toMatch(/email:\s*z\.string\(\),\s*\/\/ unique/);
+    expect(schema).toMatch(/createdAt:\s*z\.date\(\)/);
+    expect(schema).toMatch(/updatedAt:\s*z\.date\(\)/);
+    expect(schema).toMatch(/createdAt:\s*true/);
+    expect(schema).toMatch(/updatedAt:\s*true/);
+  });
+
   it("exits cleanly when no schema files exist", async () => {
     await access(binaryPath);
     const directory = await mkdtemp(join(tmpdir(), "monkko-empty-"));
