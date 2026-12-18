@@ -4,7 +4,7 @@ import { ObjectIdSchema } from './utils';
 // Base document schema for {{.Name}}
 export const {{.Name}}Schema = z.object({
   _id: ObjectIdSchema,{{range $fieldName, $field := .Fields}}
-  {{$fieldName}}: {{zodType $field}},{{if $field.Unique}} // unique{{end}}{{end}}{{if .Options.Timestamps}}
+  {{$fieldName}}: {{zodType $field}},{{end}}{{if .Options.Timestamps}}
   createdAt: z.date(),
   updatedAt: z.date(),{{end}}
 });
