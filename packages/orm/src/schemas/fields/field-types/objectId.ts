@@ -10,7 +10,9 @@ export interface ObjectIdField extends ObjectIdFieldProps {
     type: "objectId";
 }
 
-export const createObjectIdField = (props: ObjectIdFieldProps): ObjectIdField => {
+export const createObjectIdField = <const P extends ObjectIdFieldProps>(
+    props: P,
+): ObjectIdField & P => {
     return {
         ...props,
         type: 'objectId',

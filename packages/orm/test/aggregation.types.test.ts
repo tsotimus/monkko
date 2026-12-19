@@ -65,17 +65,17 @@ type UserDocument = {
 };
 
 const monkko = createMonkkoClient({ uri: "mongodb://127.0.0.1:27017" });
-const organisationModel = createModel<OrganisationDocument>(
+const organisationModel = createModel<OrganisationDocument, typeof Organisation>(
   Organisation,
   monkko,
   z.object({ name: z.string() }),
 );
-const teamModel = createModel<TeamDocument>(
+const teamModel = createModel<TeamDocument, typeof Team>(
   Team,
   monkko,
   z.object({ name: z.string() }),
 );
-const userModel = createModel<UserDocument>(
+const userModel = createModel<UserDocument, typeof User>(
   User,
   monkko,
   z.object({

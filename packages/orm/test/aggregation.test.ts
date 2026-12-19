@@ -96,17 +96,17 @@ const uri =
   process.env.MONGO_URI ?? "mongodb://admin:password@127.0.0.1:27017/?authSource=admin";
 const monkko = createMonkkoClient({ uri });
 
-const organisationModel = createModel<OrganisationDocument>(
+const organisationModel = createModel<OrganisationDocument, typeof Organisation>(
   Organisation,
   monkko,
   z.object({ name: z.string() }),
 );
-const teamModel = createModel<TeamDocument>(
+const teamModel = createModel<TeamDocument, typeof Team>(
   Team,
   monkko,
   z.object({ name: z.string() }),
 );
-const userModel = createModel<UserDocument>(
+const userModel = createModel<UserDocument, typeof User>(
   User,
   monkko,
   z.object({
@@ -327,7 +327,13 @@ describe("typed aggregations", () => {
       .sort({ count: -1 });
 
     expect(rows[0]).toMatchObject({ _id: "Core", count: 2 });
-    expect(rows[1]).toMatchObject({ _id: "Other", count: 1 });
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ _id: "Other", count: 1 }),
+        expect.objectContaining({ _id: null, count: 1 }),
+      ]),
+    );
   });
 
   it("rejects a lookup across databases", async () => {
