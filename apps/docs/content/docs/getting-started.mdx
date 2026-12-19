@@ -98,26 +98,27 @@ This creates a project structure like this:
 
 <Step>
 
-### Configure Your MongoDB Connection
+### Connect to MongoDB
 
-Edit the generated `monkko.config.json` to configure your MongoDB connection:
+`monkko.config.json` is for code generation (`outputDir`, `includes`, `excludes`). Create the MongoDB client in your application and pass the connection string from an environment variable:
 
-```json
-{
-  "mongoUri": "mongodb://localhost:27017",
-  "schemasDir": "./schemas",
-  "outputDir": "./types/monkko"
+```typescript
+// lib/mongo.ts
+import { createMonkkoClient } from "@monkko/orm/connections";
+
+const mongoUri = process.env.MONGO_URI;
+
+if (!mongoUri) {
+  throw new Error("MONGO_URI is not set");
 }
+
+export const mongoClient = createMonkkoClient({
+  uri: mongoUri,
+});
 ```
 
-For production, use environment variables:
-
-```json
-{
-  "mongoUri": "${MONGODB_URI}",
-  "schemasDir": "./schemas",
-  "outputDir": "./types/monkko"
-}
+```bash
+export MONGO_URI="mongodb://localhost:27017"
 ```
 
 </Step>
@@ -134,7 +135,7 @@ import { defineSchema, fields } from '@monkko/orm'
 
 export const User = defineSchema({
   name: "User",
-  db: "myapp", // Database name (uses mongoUri from config)
+  db: "myapp", // Database name on the connected cluster
   collection: "users",
   fields: {
     name: fields.string({ required: true }),
@@ -184,17 +185,39 @@ This creates:
 
 ### Use Your Models
 
-Import and use your generated models:
+Create a model with your schema, MongoDB client, and generated validation schema:
 
 ```typescript
-// Import the generated model
-import { userModel } from './types/monkko/User.types'
+import { User } from "./schemas/User.monkko";
+import { CreateUserSchema } from "./types/monkko/User.schema";
+import { createModel } from "@monkko/orm/models";
+import { mongoClient } from "./lib/mongo";
+import type { ObjectId } from "mongodb";
+
+type UserDocument = {
+  _id: ObjectId;
+  name: string;
+  email: string;
+  age?: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+const userModel = createModel<UserDocument>(
+  User,
+  mongoClient,
+  CreateUserSchema,
+);
+
+await mongoClient.connect();
 
 // Create a new user
 const newUser = await userModel.create({
   name: "John Doe",
   email: "john@example.com",
-  age: 30
+  age: 30,
+  createdAt: new Date(),
+  updatedAt: new Date(),
 });
 
 // Find users with type safety
@@ -203,9 +226,10 @@ const users = await userModel
   .toJSON();
 
 // Update with validation
-const updated = await userModel.updateById(userId, {
-  name: "Jane Doe"
-});
+const updated = await userModel.update(
+  { _id: newUser.insertedId },
+  { $set: { name: "Jane Doe" } },
+);
 ```
 
 </Step>
@@ -287,20 +311,10 @@ const usersWithOrgs = await userModel
 
 ## Environment Variables
 
-For production, use environment variables in your config:
-
-```json
-{
-  "mongoUri": "${MONGODB_URI}",
-  "schemasDir": "./schemas",
-  "outputDir": "./types/monkko"
-}
-```
-
-Set your environment variables:
+Keep the MongoDB connection string in an environment variable and pass it to `createMonkkoClient`:
 
 ```bash
-export MONGODB_URI="mongodb://localhost:27017"
+export MONGO_URI="mongodb://localhost:27017"
 ```
 
 ## Next Steps
