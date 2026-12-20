@@ -6,8 +6,11 @@ import type {
   UpdateResult,
   DeleteResult,
   ObjectId,
+  Document,
 } from "mongodb";
 import type { SchemaIndex } from "../schemas/types";
+import type { SchemaDefinition } from "../schemas/defineSchema";
+import type { AggregationBuilder } from "./aggregation-types";
 
 /**
  * Flattens a complex type into a simpler object type for better readability in tooltips.
@@ -123,8 +126,20 @@ export interface SyncIndexesResult {
   existing: string[];
 }
 
-export interface Model<Doc> {
+export interface Model<
+  Doc,
+  Schema extends SchemaDefinition = SchemaDefinition,
+> {
   find(filter?: Filter<Doc>): QueryBuilder<Doc>;
+  /**
+   * Start a typed aggregation pipeline.
+   * Each stage returns a builder whose document type matches that stage.
+   */
+  aggregate(): AggregationBuilder<Doc, Schema>;
+  /**
+   * Run a raw MongoDB pipeline. The caller supplies the result type.
+   */
+  aggregate<Result>(pipeline: Document[]): Promise<Result[]>;
   /**
    * Load one document by its `_id` index.
    * Accepts an ObjectId or a 24-character hex string.

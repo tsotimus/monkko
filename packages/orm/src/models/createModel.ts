@@ -3,6 +3,12 @@ import { schemaIndexes } from "../schemas/indexes";
 import type { MonkkoClient } from "../connections/createConnection";
 import { ObjectId, type Filter, type Document, type UpdateFilter, type WithId } from "mongodb";
 import type { Model, QueryBuilder, SingleQueryBuilder } from "./types";
+import type { AggregationBuilder } from "./aggregation-types";
+import {
+  AggregationBuilderImpl,
+  registerModelRuntime,
+  runRawAggregation,
+} from "./aggregation";
 import { toPlainJSON } from "../utils/toPlainJSON";
 import { filterById, parseDocumentId } from "./documentId";
 import { rethrowWriteError } from "./errors";
@@ -27,7 +33,8 @@ import {
 export function createModel<
   Doc extends Document,
   S extends SchemaDefinition = SchemaDefinition,
->(schema: S, monkkoClient: MonkkoClient, inputSchema: InputSchema): Model<Doc> {
+>(schema: S, monkkoClient: MonkkoClient, inputSchema: InputSchema): Model<Doc, S> {
+
   const indexes = schemaIndexes(schema);
   const coll = monkkoClient.client.db(schema.db).collection<Doc>(schema.collection);
   const indexSync = createIndexSync(coll, schema.collection, indexes);
@@ -39,7 +46,22 @@ export function createModel<
     return toPlainJSON(doc);
   };
 
-  return {
+  function aggregate(): AggregationBuilder<Doc, S>;
+  function aggregate<Result>(pipeline: Document[]): Promise<Result[]>;
+  function aggregate<Result>(
+    pipeline?: Document[],
+  ): AggregationBuilder<Doc, S> | Promise<Result[]> {
+    if (pipeline) {
+      return runRawAggregation<Result>(schema, monkkoClient, pipeline);
+    }
+    return new AggregationBuilderImpl<Doc, S>(
+      schema,
+      monkkoClient,
+      [],
+    ) as AggregationBuilder<Doc, S>;
+  }
+
+  const model: Model<Doc, S> = {
     find(filter: Filter<Doc> = {}): QueryBuilder<Doc> {
       return new QueryBuilderImpl<Doc>(
         coll,
@@ -81,6 +103,8 @@ export function createModel<
         toJSON,
       );
     },
+
+    aggregate,
 
     async update(filter: Filter<Doc>, update: UpdateFilter<Doc>) {
       // Note: Timestamp functionality is currently limited by MongoDB's strict TypeScript definitions
@@ -152,4 +176,7 @@ export function createModel<
 
     toJSON,
   };
+
+  registerModelRuntime(model, schema, monkkoClient);
+  return model;
 }
