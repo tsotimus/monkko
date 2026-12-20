@@ -1,0 +1,15 @@
+{
+  "extends": ["./base.json"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react"],
+  "env": {
+    "browser": true
+  },
+  "settings": {
+    "react": {
+      "version": "19.1.0"
+    }
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off"
+  }
+}

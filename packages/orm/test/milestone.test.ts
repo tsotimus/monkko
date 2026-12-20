@@ -144,7 +144,7 @@ describe("model milestone", () => {
       email: "grace@example.com",
       joinedAt,
       address,
-      organisationId: organisationId.toHexString(),
+      organisationId,
     });
 
     const stored = await userModel.findOne({ _id: created.insertedId });

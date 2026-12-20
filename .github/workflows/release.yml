@@ -22,7 +22,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/actions/setup-env
         with:
-          node-version: "18"  # Match your engines requirement
+          node-version: "22"  # Match your engines requirement
 
       - name: Filter changed packages
         id: filter_packages
@@ -51,7 +51,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/actions/setup-env
         with:
-          node-version: "18"
+          node-version: "22"
 
       - name: Get package path
         id: get_package_path
@@ -110,7 +110,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/actions/setup-env
         with:
-          node-version: "18"
+          node-version: "22"
 
       - name: Get package path
         id: get_package_path

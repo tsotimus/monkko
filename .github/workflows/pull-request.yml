@@ -29,7 +29,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/actions/setup-env
         with:
-          node-version: "18"
+          node-version: "22"
 
       - name: Set up Go
         uses: actions/setup-go@v5

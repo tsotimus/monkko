@@ -55,7 +55,6 @@ abstract class QueryBuilderBase<Doc extends Document, TReturn>
       | ((value: TReturn) => TResult1 | PromiseLike<TResult1>)
       | null,
     onrejected?:
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       | ((reason: any) => TResult2 | PromiseLike<TResult2>)
       | null,
   ): Promise<TResult1 | TResult2> {

@@ -1,7 +1,7 @@
 import type { SchemaDefinition } from "../schemas/defineSchema";
 import { schemaIndexes } from "../schemas/indexes";
 import type { MonkkoClient } from "../connections/createConnection";
-import type { Filter, Document, UpdateFilter, WithId, ObjectId } from "mongodb";
+import { ObjectId, type Filter, type Document, type UpdateFilter, type WithId } from "mongodb";
 import type { Model, QueryBuilder, SingleQueryBuilder } from "./types";
 import { toPlainJSON } from "../utils/toPlainJSON";
 import { filterById, parseDocumentId } from "./documentId";
@@ -98,7 +98,17 @@ export function createModel<
     },
 
     async create(doc: CreateDocument<Doc>) {
-      const parsed = inputSchema.safeParse(doc);
+      // Generated ObjectId schemas validate hex strings. Accept ObjectId values
+      // from TypeScript models by normalizing them before validation.
+      const validationDoc = { ...doc } as Record<string, unknown>;
+      for (const [fieldName, fieldDef] of Object.entries(schema.fields)) {
+        const value = validationDoc[fieldName];
+        if (fieldDef.type === "objectId" && value instanceof ObjectId) {
+          validationDoc[fieldName] = value.toHexString();
+        }
+      }
+
+      const parsed = inputSchema.safeParse(validationDoc);
       if (!parsed.success) {
         if (parsed.error instanceof Error) {
           throw parsed.error;

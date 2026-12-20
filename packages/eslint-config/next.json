@@ -1,0 +1,5 @@
+{
+  "extends": ["./react.json"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "nextjs"],
+  "ignorePatterns": [".next/**", ".source/**", "out/**", "public/_pagefind/**", "next-env.d.ts"]
+}
