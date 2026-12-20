@@ -3,7 +3,8 @@
   "compilerOptions": {
     "noEmit": true,
     "declaration": false,
-    "declarationMap": false
+    "declarationMap": false,
+    "rootDir": "."
   },
   "include": ["src", "test/aggregation.types.test.ts"]
 }
