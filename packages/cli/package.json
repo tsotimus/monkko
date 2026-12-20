@@ -44,7 +44,7 @@
     "dev:extract": "node scripts/extract-schemas.js"
   },
   "dependencies": {
-    "typescript": "^5.0.0"
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=16"

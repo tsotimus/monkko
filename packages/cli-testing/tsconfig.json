@@ -7,9 +7,8 @@
     "moduleResolution": "bundler",
     "rootDir": ".",
     "types": ["node"],
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src/**/*"],
