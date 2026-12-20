@@ -15,7 +15,6 @@
     "monkko.config.ts",
     "**/*.ts",
     "**/*.tsx",
-    "css.d.ts",
     "next-env.d.ts",
     "next.config.js",
     ".next/types/**/*.ts"
