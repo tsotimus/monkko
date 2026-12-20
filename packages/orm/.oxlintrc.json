@@ -1,0 +1,6 @@
+{
+  "extends": ["../eslint-config/base.json"],
+  "rules": {
+    "unicorn/no-thenable": "off"
+  }
+}

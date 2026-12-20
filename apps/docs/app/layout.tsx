@@ -54,6 +54,8 @@ export const metadata: Metadata = {
   },
 }
 
+const currentYear = new Date().getFullYear();
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={inter.className} suppressHydrationWarning>
@@ -65,7 +67,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             sidebar={{
               footer: (
                 <p className="text-fd-muted-foreground text-xs">
-                  MIT {new Date().getFullYear()} © Monkko.
+                  MIT {currentYear} © Monkko.
                 </p>
               ),
             }}

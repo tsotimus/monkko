@@ -1,38 +1,38 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import * as ts from 'typescript';
+import { SyntaxKind, type Node } from 'typescript/ast';
+import { isIdentifier, isTypeAliasDeclaration } from 'typescript/ast/is';
+import { API } from 'typescript/sync';
 
 export function getGeneratedTypes(modelName: string): string[] {
     const filePath = join(process.cwd(), `src/types/db/${modelName}.schema.ts`);
 
     try {
         const fileContent = readFileSync(filePath, 'utf-8');
-        
-        // Parse the TypeScript file using the compiler API
-        const sourceFile = ts.createSourceFile(
-            filePath,
-            fileContent,
-            ts.ScriptTarget.Latest,
-            true
-        );
+        const api = new API();
+        const retained = api.createSourceFile(filePath, fileContent);
 
-        const exportedTypes: string[] = [];
+        try {
+            const exportedTypes: string[] = [];
 
-        function visit(node: ts.Node): void {
-            // Look for type alias declarations that are exported
-            if (ts.isTypeAliasDeclaration(node) && 
-                node.modifiers?.some(mod => mod.kind === ts.SyntaxKind.ExportKeyword)) {
-                
-                if (ts.isIdentifier(node.name)) {
+            function visit(node: Node): void {
+                if (
+                    isTypeAliasDeclaration(node) &&
+                    node.getModifiers()?.some(mod => mod.kind === SyntaxKind.ExportKeyword) &&
+                    isIdentifier(node.name)
+                ) {
                     exportedTypes.push(node.name.text);
                 }
-            }
-            
-            ts.forEachChild(node, visit);
-        }
 
-        visit(sourceFile);
-        return exportedTypes;
+                node.forEachChild(visit);
+            }
+
+            visit(retained.sourceFile);
+            return exportedTypes;
+        } finally {
+            retained.dispose();
+            api.close();
+        }
     } catch (error) {
         console.error(`Error parsing ${filePath}:`, error);
         return [];
@@ -46,4 +46,4 @@ export function getExpectedTypes(modelName: string): string[] {
         `Create${modelName}Input`,
         `Update${modelName}Input`
     ];
-} 
+}
